@@ -24,6 +24,7 @@ namespace BuildingWarningControl
         private readonly HashSet<(Entity Building, WarningKind Kind)> active = new HashSet<(Entity, WarningKind)>();
         private readonly Dictionary<(Entity Building, WarningKind Kind), double> lastAttempt = new Dictionary<(Entity, WarningKind), double>();
         private readonly List<(Entity Building, WarningKind Kind)> work = new List<(Entity, WarningKind)>();
+        private readonly PedestrianRecheck pedestrianRecheck = new PedestrianRecheck();
         private EntityQuery icons, trafficSettings, buildingSettings;
         private ZoneRecheckSystem zoning;
         private bool cityLoaded, firstScan;
@@ -77,7 +78,7 @@ namespace BuildingWarningControl
                 var key = work[i];
                 if (key.Kind == WarningKind.Pedestrian)
                 {
-                    if (PedestrianRecheck.Request(EntityManager, key.Building)) pedestrian++;
+                    if (pedestrianRecheck.Request(EntityManager, key.Building)) pedestrian++;
                 }
                 else if (zoning.Request(key.Building)) zone++;
                 lastAttempt[key] = now;

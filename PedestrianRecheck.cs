@@ -13,16 +13,22 @@ using SubObject = Game.Objects.SubObject;
 
 namespace BuildingWarningControl
 {
-    internal static class PedestrianRecheck
+    internal sealed class PedestrianRecheck
     {
-        internal static bool Request(EntityManager manager, Entity building)
+        private readonly HashSet<Entity> entrances = new HashSet<Entity>();
+        private readonly HashSet<Entity> visited = new HashSet<Entity>();
+        private readonly HashSet<Entity> ownerChain = new HashSet<Entity>();
+        private readonly Stack<Entity> pending = new Stack<Entity>();
+
+        internal bool Request(EntityManager manager, Entity building)
         {
-            if (!manager.HasComponent<Building>(building) || !IsLive(manager, building))
+            if (!IsLive(manager, building) || !manager.HasComponent<Building>(building))
                 return false;
 
-            var entrances = new HashSet<Entity>();
-            var visited = new HashSet<Entity> { building };
-            var pending = new Stack<Entity>();
+            entrances.Clear();
+            visited.Clear();
+            pending.Clear();
+            visited.Add(building);
             pending.Push(building);
             while (pending.Count > 0)
             {
@@ -44,7 +50,6 @@ namespace BuildingWarningControl
             if (manager.HasBuffer<IconElement>(building))
             {
                 var icons = manager.GetBuffer<IconElement>(building, true);
-                var ownerChain = new HashSet<Entity>();
                 for (int i = 0; i < icons.Length; i++)
                 {
                     Entity icon = icons[i].m_Icon;
