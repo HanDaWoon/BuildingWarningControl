@@ -20,11 +20,11 @@ Install [Building Warning Control on Paradox Mods](https://mods.paradoxplaza.com
 
 The mod queues rechecks through the same game systems that handle road and zoning updates. Other alerts, including new park alerts and placement warnings, continue to be handled by the game.
 
-Once a city loads, the mod checks for warnings every 10 seconds of real time while its game update phase is running. Each scan attempts at most eight building-and-warning pairs. Multiple icons of the same kind for one building share a slot. Warnings with no previous attempt go first, followed by those waiting longest. A warning that persists becomes eligible again after five minutes. Once the mod observes that it has cleared, a later recurrence is eligible for a new attempt.
+Once a city loads, the mod checks for warnings every 10 seconds of real time while its game update phase is running. Each scan attempts at most eight building-and-warning pairs. Multiple icons of the same kind for one building share a slot. The oldest eligible warnings go first, including retries that have finished their cooldown. A warning that persists becomes eligible again after five minutes. Once the mod observes that it has cleared, a later recurrence is eligible for a new attempt.
 
 ## Compatibility and removal
 
-Building Warning Control **1.0.1** was built and tested against **Cities: Skylines II 1.7.0f1**. You can enable it for an existing city or a new one. The recheck queue and retry history are kept in memory and reset when you load a city. To stop automatic rechecks, remove it from your playset or close the game and remove the manually installed folder. There are no mod options or saved mod state to restore before removal.
+Building Warning Control **1.0.2** was built and tested against **Cities: Skylines II 1.7.0f1**. You can enable it for an existing city or a new one. The recheck queue and retry history are kept in memory and reset when you load a city. To stop automatic rechecks, remove it from your playset or close the game and remove the manually installed folder. There are no mod options or saved mod state to restore before removal.
 
 ## Troubleshooting
 

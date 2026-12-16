@@ -10,9 +10,10 @@ $type = $assembly.GetType('BuildingWarningControl.WarningRecheckSystem', $true)
 $system = [Activator]::CreateInstance($type)
 $private = [Reflection.BindingFlags]'NonPublic,Instance'
 $active = $type.GetField('active',$private).GetValue($system)
-$last = $type.GetField('lastAttempt',$private).GetValue($system)
+$due = $type.GetField('dueAt',$private).GetValue($system)
 $work = $type.GetField('work',$private).GetValue($system)
 $prepare = $type.GetMethod('PrepareWork',$private)
+$attempt = $type.GetMethod('RecordAttempt',$private)
 $keyType = $active.GetType().GenericTypeArguments[0]
 
 function Check([bool]$ok, [string]$message) { if (!$ok) { throw $message } }
@@ -31,28 +32,45 @@ $other = Key 43 1 'Pedestrian'
 Check ($active.Add($pedestrian) -and !$active.Add($pedestrian)) 'Same building and warning kind must be deduplicated.'
 $null = $active.Add($zoning)
 $null = $active.Add($other)
-$last[$pedestrian] = 100.0
-$last[$zoning] = 90.0
+$attempt.Invoke($system,@($pedestrian,100.0))
+$attempt.Invoke($system,@($zoning,90.0))
 $prepare.Invoke($system,@(399.0))
-Check ($work.Count -eq 2 -and $work[0].Equals($other) -and $work[1].Equals($zoning)) 'Pending or overdue work should run first, and 299 seconds must still be on cooldown.'
+Check ($work.Count -eq 2 -and $work[0].Equals($zoning) -and $work[1].Equals($other)) 'Oldest eligible work must run first, and 299 seconds must still be on cooldown.'
 $prepare.Invoke($system,@(400.0))
 Check ($work.Count -eq 3 -and $work[2].Equals($pedestrian)) 'An active warning must be eligible at 300 seconds.'
 $null = $active.Remove($pedestrian)
 $prepare.Invoke($system,@(401.0))
-Check (!$last.ContainsKey($pedestrian) -and $last.ContainsKey($zoning)) 'Resolving one warning should remove only its cooldown.'
+Check (!$due.ContainsKey($pedestrian) -and $due.ContainsKey($zoning)) 'Resolving one warning should remove only its cooldown.'
 $null = $active.Add($pedestrian)
 $prepare.Invoke($system,@(402.0))
 Check ($work.Contains($pedestrian)) 'A warning that clears and returns should be eligible again.'
-$last[$pedestrian] = 402.0
+$attempt.Invoke($system,@($pedestrian,402.0))
 $null = $active.Remove($pedestrian)
 $recycled = Key 42 2 'Pedestrian'
 $null = $active.Add($recycled)
 $prepare.Invoke($system,@(403.0))
-Check ($work.Contains($recycled) -and !$last.ContainsKey($pedestrian)) 'An entity with a recycled index must not inherit the old cooldown.'
+Check ($work.Contains($recycled) -and !$due.ContainsKey($pedestrian)) 'An entity with a recycled index must not inherit the old cooldown.'
+
+# A newer group of low-index entities arrives every scan. Unattempted high-index
+# warnings and eligible retries must both retain their place in the backlog.
+$active.Clear()
+$old = Key 5000 1 'Pedestrian'
+$retry = Key 5001 1 'Zoning'
+$null = $active.Add($retry)
+$attempt.Invoke($system,@($retry,210.0))
+foreach ($i in 1..8) { $null = $active.Add((Key $i 1 'Zoning')) }
+$null = $active.Add($old)
+$prepare.Invoke($system,@(500.0))
+Check ($work.Count -eq 8 -and !$work.Contains($old) -and !$work.Contains($retry)) 'The batch must stop at eight eligible warnings.'
+foreach ($key in $work) { $attempt.Invoke($system,@($key,500.0)) }
+foreach ($i in 9..16) { $null = $active.Add((Key $i 1 'Zoning')) }
+$prepare.Invoke($system,@(520.0))
+Check ($work.Count -eq 8 -and $work[0].Equals($old) -and $work[1].Equals($retry)) 'New warnings starved earlier checks or overdue retries.'
+Check ($due.Count -eq $active.Count) 'Inactive warning deadlines were retained.'
 $preload = $type.GetMethod('OnGamePreload',$private)
 $lifecycle = [object[]]@($preload.GetParameters() | ForEach-Object { [Enum]::ToObject($_.ParameterType,0) })
 $preload.Invoke($system,$lifecycle)
-Check (!$work.Count -and !$last.Count -and !$active.Count) 'A new city must not inherit warning history.'
+Check (!$work.Count -and !$due.Count -and !$active.Count) 'A new city must not inherit warning history.'
 $zoneType = $assembly.GetType('BuildingWarningControl.ZoneRecheckSystem',$true)
 $zoneSystem = [Activator]::CreateInstance($zoneType)
 $pending = $zoneType.GetField('pending',$private).GetValue($zoneSystem)
@@ -111,6 +129,7 @@ try {
     }
     $updates = Calls (Method $mod $type.FullName 'OnUpdate')
     Check ([bool]($updates | Where-Object Name -eq 'PrepareWork')) 'Warning scan must use the tested scheduler.'
+    Check ([bool]($updates | Where-Object Name -eq 'RecordAttempt')) 'Recheck attempts must start the tested cooldown.'
     foreach ($owner in 'BuildingWarningControl.PedestrianRecheck','BuildingWarningControl.ZoneRecheckSystem') {
         Check ([bool]($updates | Where-Object { $_.Name -eq 'Request' -and $_.DeclaringType.FullName -eq $owner })) "Warning scan does not call $owner.Request."
     }

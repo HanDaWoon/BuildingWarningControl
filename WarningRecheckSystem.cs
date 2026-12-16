@@ -22,8 +22,9 @@ namespace BuildingWarningControl
         private const int RequestsPerScan = 8;
 
         private readonly HashSet<(Entity Building, WarningKind Kind)> active = new HashSet<(Entity, WarningKind)>();
-        private readonly Dictionary<(Entity Building, WarningKind Kind), double> lastAttempt = new Dictionary<(Entity, WarningKind), double>();
+        private readonly Dictionary<(Entity Building, WarningKind Kind), double> dueAt = new Dictionary<(Entity, WarningKind), double>();
         private readonly List<(Entity Building, WarningKind Kind)> work = new List<(Entity, WarningKind)>();
+        private readonly double[] workTimes = new double[RequestsPerScan];
         private readonly PedestrianRecheck pedestrianRecheck = new PedestrianRecheck();
         private EntityQuery icons, trafficSettings, buildingSettings;
         private ZoneRecheckSystem zoning;
@@ -46,7 +47,7 @@ namespace BuildingWarningControl
         {
             base.OnGamePreload(purpose, mode);
             cityLoaded = false;
-            lastAttempt.Clear();
+            dueAt.Clear();
             active.Clear();
             work.Clear();
         }
@@ -73,7 +74,7 @@ namespace BuildingWarningControl
             PrepareWork(now);
 
             int pedestrian = 0, zone = 0;
-            for (int i = 0; i < work.Count && i < RequestsPerScan; i++)
+            for (int i = 0; i < work.Count; i++)
             {
                 var key = work[i];
                 if (key.Kind == WarningKind.Pedestrian)
@@ -81,24 +82,45 @@ namespace BuildingWarningControl
                     if (pedestrianRecheck.Request(EntityManager, key.Building)) pedestrian++;
                 }
                 else if (zoning.Request(key.Building)) zone++;
-                lastAttempt[key] = now;
+                RecordAttempt(key, now);
             }
             if (firstScan || pedestrian + zone != 0)
                 Debug.Log($"[BuildingWarningControl] Found {active.Count} building warnings. Requested {pedestrian} pedestrian and {zone} zoning rechecks.");
             firstScan = false;
         }
 
+        private void RecordAttempt((Entity, WarningKind) key, double now) => dueAt[key] = now + RetrySeconds;
+
         private void PrepareWork(double now)
         {
             work.Clear();
-            foreach (var key in lastAttempt.Keys)
+            foreach (var key in dueAt.Keys)
                 if (!active.Contains(key)) work.Add(key);
-            foreach (var key in work) lastAttempt.Remove(key);
+            foreach (var key in work) dueAt.Remove(key);
 
             work.Clear();
             foreach (var key in active)
-                if (!lastAttempt.TryGetValue(key, out double last) || now - last >= RetrySeconds) work.Add(key);
-            work.Sort(OldestFirst);
+            {
+                // Record first eligibility even if this scan has no room. A steady stream
+                // of new warnings must not starve either older first checks or retries.
+                if (!dueAt.TryGetValue(key, out double due)) dueAt[key] = due = now;
+                if (due > now) continue;
+
+                // Keep just the earliest batch instead of sorting the entire backlog.
+                int slot = work.Count;
+                while (slot > 0 && (due < workTimes[slot - 1] ||
+                    (due == workTimes[slot - 1] && key.CompareTo(work[slot - 1]) < 0)))
+                    --slot;
+                if (slot == RequestsPerScan) continue;
+                if (work.Count < RequestsPerScan) work.Add(default);
+                for (int i = work.Count - 1; i > slot; --i)
+                {
+                    work[i] = work[i - 1];
+                    workTimes[i] = workTimes[i - 1];
+                }
+                work[slot] = key;
+                workTimes[slot] = due;
+            }
         }
 
         private void CollectWarnings(Entity pedestrian, Entity zone)
@@ -116,14 +138,6 @@ namespace BuildingWarningControl
                     active.Add((building, prefab == pedestrian ? WarningKind.Pedestrian : WarningKind.Zoning));
                 }
             }
-        }
-
-        private int OldestFirst((Entity, WarningKind) a, (Entity, WarningKind) b)
-        {
-            double first = lastAttempt.TryGetValue(a, out double x) ? x : double.NegativeInfinity;
-            double second = lastAttempt.TryGetValue(b, out double y) ? y : double.NegativeInfinity;
-            int order = first.CompareTo(second);
-            return order != 0 ? order : a.CompareTo(b);
         }
     }
 }
