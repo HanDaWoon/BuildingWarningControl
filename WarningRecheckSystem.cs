@@ -126,16 +126,27 @@ namespace BuildingWarningControl
         private void CollectWarnings(Entity pedestrian, Entity zone)
         {
             active.Clear();
-            using (var list = icons.ToEntityArray(Allocator.Temp))
+            if (pedestrian == Entity.Null && zone == Entity.Null) return;
+            // Read the existing columns in place. Only a matching notification
+            // needs a separate check of its owner in the building archetypes.
+            var prefabs = GetComponentTypeHandle<PrefabRef>(true);
+            var owners = GetComponentTypeHandle<Owner>(true);
+            icons.CompleteDependency();
+            using (var chunks = icons.ToArchetypeChunkArray(Allocator.Temp))
             {
-                foreach (Entity icon in list)
+                foreach (var chunk in chunks)
                 {
-                    Entity prefab = EntityManager.GetComponentData<PrefabRef>(icon).m_Prefab;
-                    if (prefab == Entity.Null || (prefab != pedestrian && prefab != zone)) continue;
-                    Entity building = EntityManager.GetComponentData<Owner>(icon).m_Owner;
-                    if (!EntityManager.HasComponent<Building>(building) || EntityManager.HasComponent<Temp>(building) ||
-                        EntityManager.HasComponent<Deleted>(building)) continue;
-                    active.Add((building, prefab == pedestrian ? WarningKind.Pedestrian : WarningKind.Zoning));
+                    var references = chunk.GetNativeArray(ref prefabs);
+                    var iconOwners = chunk.GetNativeArray(ref owners);
+                    for (int i = 0; i < chunk.Count; i++)
+                    {
+                        Entity prefab = references[i].m_Prefab;
+                        if (prefab == Entity.Null || (prefab != pedestrian && prefab != zone)) continue;
+                        Entity building = iconOwners[i].m_Owner;
+                        if (!EntityManager.HasComponent<Building>(building) || EntityManager.HasComponent<Temp>(building) ||
+                            EntityManager.HasComponent<Deleted>(building)) continue;
+                        active.Add((building, prefab == pedestrian ? WarningKind.Pedestrian : WarningKind.Zoning));
+                    }
                 }
             }
         }

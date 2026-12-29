@@ -24,7 +24,7 @@ Once a city loads, the mod checks for warnings every 10 seconds of real time whi
 
 ## Compatibility and removal
 
-Building Warning Control **1.0.2** was built and tested against **Cities: Skylines II 1.7.0f1**. You can enable it for an existing city or a new one. The recheck queue and retry history are kept in memory and reset when you load a city. To stop automatic rechecks, remove it from your playset or close the game and remove the manually installed folder. There are no mod options or saved mod state to restore before removal.
+Building Warning Control **1.0.3** was built and tested against **Cities: Skylines II 1.7.0f1**. The scan reads icon data in batches and looks up buildings only for the two supported warnings. You can enable it for an existing city or a new one. The recheck queue and retry history are kept in memory and reset when you load a city. To stop automatic rechecks, remove it from your playset or close the game and remove the manually installed folder. There are no mod options or saved mod state to restore before removal.
 
 ## Troubleshooting
 

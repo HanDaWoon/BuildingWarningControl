@@ -4,7 +4,7 @@ using Game.Modding;
 using UnityEngine;
 
 [assembly: System.Reflection.AssemblyVersion("1.0.0.0")]
-[assembly: System.Reflection.AssemblyFileVersion("1.0.2.0")]
+[assembly: System.Reflection.AssemblyFileVersion("1.0.3.0")]
 
 namespace BuildingWarningControl
 {
@@ -14,7 +14,7 @@ namespace BuildingWarningControl
         {
             updates.UpdateAt<WarningRecheckSystem>(SystemUpdatePhase.Modification1);
             updates.UpdateBefore<ZoneRecheckSystem, ZoneCheckSystem>(SystemUpdatePhase.ModificationEnd);
-            Debug.Log("[BuildingWarningControl] Loaded v1.0.2, automatic pedestrian and zoning rechecks.");
+            Debug.Log("[BuildingWarningControl] Loaded v1.0.3, automatic pedestrian and zoning rechecks.");
         }
 
         public void OnDispose() { }

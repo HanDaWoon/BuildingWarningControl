@@ -128,6 +128,13 @@ try {
         foreach ($m in $entry.Methods) { if ($m.HasBody) { Calls $m } }
     }
     $updates = Calls (Method $mod $type.FullName 'OnUpdate')
+    $collect = @(Calls (Method $mod $type.FullName 'CollectWarnings'))
+    Check ($collect.Name -contains 'CompleteDependency' -and $collect.Name -contains 'ToArchetypeChunkArray' -and
+        $collect.Name -notcontains 'ToEntityArray' -and $collect.Name -notcontains 'GetComponentData') 'Warning scan must read synchronized icon columns in place.'
+    foreach ($component in 'Game.Notifications.Icon','Game.Common.Owner','Game.Prefabs.PrefabRef','Game.Common.Deleted','Game.Tools.Temp') {
+        $declaration = $game.GetType($component)
+        Check ($declaration -and $declaration.Interfaces.InterfaceType.Name -notcontains 'IEnableableComponent') "Recheck the icon query for enabled masks on $component."
+    }
     Check ([bool]($updates | Where-Object Name -eq 'PrepareWork')) 'Warning scan must use the tested scheduler.'
     Check ([bool]($updates | Where-Object Name -eq 'RecordAttempt')) 'Recheck attempts must start the tested cooldown.'
     foreach ($owner in 'BuildingWarningControl.PedestrianRecheck','BuildingWarningControl.ZoneRecheckSystem') {
